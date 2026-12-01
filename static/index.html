@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Web Scraper Muse</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:16px;background:#0f172a;color:#e2e8f0}
+input,select,button{font-size:16px;padding:10px;border-radius:10px;border:1px solid #334155}input{flex:1;background:#1e293b;color:#fff}
+button{background:#2563eb;color:#fff;border:0;cursor:pointer}.row{display:flex;gap:8px}.card{background:#1e293b;border-radius:12px;padding:12px;margin:10px 0}
+a{color:#93c5fd}.muted{color:#94a3b8;font-size:13px}.tabs button{background:#1e293b;margin:4px 4px 0 0}</style></head>
+<body>
+<h1>🔍 Web Scraper Muse</h1>
+<p class="muted">বাংলায় বা ইংরেজিতে লিখো — ইউটিউব বললে শুধু ইউটিউব, না বললে পুরো ওয়েব থেকে ভিডিও খুঁজবে। লিঙ্ক দিলে ওই পেজ স্ক্র্যাপ করবে।</p>
+<div class="row"><input id="q" placeholder="যেমন: ইউটিউবে IELTS নিয়ে ভিডিও খুঁজে দাও">
+<select id="limit"><option>5</option><option selected>10</option><option>20</option></select>
+<button onclick="go()">খুঁজো</button></div>
+<div id="mode" class="muted"></div>
+<div class="tabs"><button onclick="showHist()">📜 হিস্টরি</button><button onclick="csv()">⬇ CSV</button><button onclick="fav()">⭐ এই বিষয়টা প্রিয় হিসেবে সেভ করো</button></div>
+<div id="out"></div>
+<script>
+let last=[];
+function modeOf(t){t=t.toLowerCase();if(t.includes('youtube')||t.includes('ইউটিউব'))return 'youtube — শুধু YouTube';if(t.includes('http'))return 'url — পেজ স্ক্র্যাপ';return 'web — পুরো ওয়েব থেকে ভিডিও';}
+async function go(){const q=document.getElementById('q').value.trim();if(!q)return alert('কি খুঁজতে চাও লিখো');
+document.getElementById('mode').textContent='মোড: '+modeOf(q)+' … খুঁজছি';
+const r=await fetch('/api/search?q='+encodeURIComponent(q)+'&limit='+document.getElementById('limit').value);
+const d=await r.json();const out=document.getElementById('out');
+if(d.error){out.innerHTML='<div class="card">❌ '+d.error+'</div>';return;}
+last=d.results||[];saveHist(q,d.mode);
+const favs=JSON.parse(localStorage.getItem('wsm_fav')||'[]');
+out.innerHTML=(d.page?`<div class="card"><b>${d.page.title}</b><p class="muted">${d.page.description||''}</p></div>`:'')+
+ last.map(x=>`<div class="card"><a href="${x.url}" target="_blank"><b>${x.title}</b></a><p class="muted">${x.platform||x.source||''} ${favs.some(f=>x.url.includes(f))?'⭐ প্রিয় সাইট':''}</p><p>${x.snippet||''}</p><button onclick="navigator.clipboard.writeText('${x.url}')">লিঙ্ক কপি</button></div>`).join('')||'<div class="card">কিছু পাওয়া যায়নি — অন্যভাবে লিখে দেখো।</div>';}
+function saveHist(q,m){let h=JSON.parse(localStorage.getItem('wsm_hist')||'[]');h.unshift({q,m,at:new Date().toLocaleString('bn-BD')});localStorage.setItem('wsm_hist',JSON.stringify(h.slice(0,50)));}
+function showHist(){let h=JSON.parse(localStorage.getItem('wsm_hist')||'[]');document.getElementById('out').innerHTML=h.map(x=>`<div class="card">${x.q}<p class="muted">${x.m} • ${x.at}</p></div>`).join('')||'এখনো কোনো সার্চ নেই।';}
+function fav(){const q=document.getElementById('q').value.trim();if(!q)return;let f=JSON.parse(localStorage.getItem('wsm_fav')||'[]');f.push(q);localStorage.setItem('wsm_fav',JSON.stringify(f));alert('সেভ হয়েছে — পরেরবার এই বিষয় প্রাধান্য পাবে।');}
+function csv(){if(!last.length)return alert('আগে একটা সার্চ করো');const rows=[['title','url','source'],...last.map(x=>[x.title,x.url,x.source||x.platform||''])];const blob=new Blob([rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='results.csv';a.click();}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+</script></body></html>
